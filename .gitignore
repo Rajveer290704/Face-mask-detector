@@ -1,24 +1,36 @@
-# Dataset
-dataset/raw/
-dataset/processed/
 
 # Python cache
 __pycache__/
 *.py[cod]
+*.pyo
 
 # Virtual environments
-venv/
-.venv/
 env/
+.venv/
+venv/
 
-# IDE
-.vscode/
-.idea/
-
-# Environment variables
+# Environment variables and secrets
 .env
 .env.*
+!.env.example
+.streamlit/secrets.toml
 
-# Cache
-.cache/
-.pytest_cache/
+# Dataset images and annotations
+dataset/raw/
+dataset/processed/
+
+# Misclassified images
+outputs/misclassified/
+
+# Temporary and generated files
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# IDE settings
+.vscode/
+.idea/

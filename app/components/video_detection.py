@@ -1,10 +1,10 @@
 
 import tempfile
-import subprocess
 from pathlib import Path
 
 import cv2
 import streamlit as st
+import subprocess
 import imageio_ffmpeg
 
 from src.face_detector import FaceDetector
@@ -13,18 +13,10 @@ from src.prediction_smoother import PredictionSmoother
 from src.visualization import DetectionVisualizer
 
 
-# ---------------------------------------------------------
-# MODEL LOADING
-# ---------------------------------------------------------
-
 @st.cache_resource
 def load_video_models():
     return FaceDetector(), MaskPredictor()
 
-
-# ---------------------------------------------------------
-# HELPER FUNCTIONS
-# ---------------------------------------------------------
 
 def calculate_iou(box_a, box_b):
 
@@ -78,6 +70,7 @@ def match_predictions(current_faces, previous_results):
         if best_index is not None:
 
             used_results.add(best_index)
+
             result = previous_results[best_index]["result"]
 
         else:
@@ -100,9 +93,6 @@ def match_predictions(current_faces, previous_results):
     return matched
 
 
-# ---------------------------------------------------------
-# VIDEO PROCESSING
-# ---------------------------------------------------------
 
 def process_video(uploaded_file, target_inference_fps=5):
 
@@ -178,8 +168,10 @@ def process_video(uploaded_file, target_inference_fps=5):
                 if not success:
                     break
 
+                # Detect faces in every frame.
                 faces = detector.detect_faces(frame)
 
+                # Run AI classification at the configured frequency.
                 if frame_count % inference_interval == 0:
 
                     detections = []
@@ -198,6 +190,7 @@ def process_video(uploaded_file, target_inference_fps=5):
 
                     previous_results = smoother.update(detections)
 
+                # Reuse the latest classifications.
                 smoothed_detections = match_predictions(
                     faces,
                     previous_results,
@@ -228,24 +221,22 @@ def process_video(uploaded_file, target_inference_fps=5):
                 if frame_count % 15 == 0:
 
                     if total_frames > 0:
-
                         progress.progress(
                             min(frame_count / total_frames, 1.0)
                         )
 
                     status.write(
-                        f"Processing frames: {frame_count} / {total_frames}"
+                        f"Processed {frame_count} / {total_frames} frames"
                     )
 
         finally:
-
             capture.release()
             writer.release()
 
         if frame_count == 0 or not intermediate_path.exists():
             raise RuntimeError("No video frames were processed.")
 
-        # H.264 conversion for browser playback.
+        # Convert processed video to browser-compatible H.264.
         ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
 
         ffmpeg_command = [
@@ -271,9 +262,7 @@ def process_video(uploaded_file, target_inference_fps=5):
             str(output_path),
         ]
 
-        status.write(
-            "Converting processed video to browser-compatible format..."
-        )
+        status.write("Converting output to browser-compatible H.264...")
 
         conversion = subprocess.run(
             ffmpeg_command,
@@ -282,7 +271,6 @@ def process_video(uploaded_file, target_inference_fps=5):
         )
 
         if conversion.returncode != 0:
-
             raise RuntimeError(
                 "H.264 conversion failed:\n"
                 + conversion.stderr[-3000:]
@@ -294,57 +282,29 @@ def process_video(uploaded_file, target_inference_fps=5):
         output_bytes = output_path.read_bytes()
 
         progress.progress(1.0)
-        status.success("Video processing completed!")
+        status.success("Video processing and conversion completed!")
 
     return output_bytes, statistics, frame_count
 
 
-# ---------------------------------------------------------
-# VIDEO DETECTION PAGE
-# ---------------------------------------------------------
+
 
 def show_video_detection():
 
-    st.markdown(
-        "Upload a recorded video to detect faces and classify "
-        "their mask usage."
+    st.subheader("Video-Based Face Mask Detection")
+
+    st.write(
+        "Upload a video to detect faces and classify their mask status."
     )
 
-    st.divider()
-
-    # -----------------------------------------------------
-    # VIDEO UPLOAD
-    # -----------------------------------------------------
-
-    st.markdown("### Upload Video")
-
     uploaded_file = st.file_uploader(
-        "Choose a video file",
+        "Upload a video",
         type=["mp4", "avi", "mov", "mkv"],
         key="video_uploader",
     )
 
     if uploaded_file is None:
-
-        st.info(
-            "Upload an MP4, AVI, MOV, or MKV video to begin."
-        )
-
-        st.markdown(
-            """
-            <div class="feature-card">
-                <div class="feature-icon">🎬</div>
-                <div class="feature-title">Video Analysis</div>
-                <div class="feature-description">
-                    Upload a video containing one or more people.
-                    The application will detect faces, classify
-                    mask usage, and generate an annotated video.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
+        st.info("Upload a video to begin detection.")
         return
 
     source_key = (
@@ -360,60 +320,13 @@ def show_video_detection():
         st.session_state.pop("video_statistics", None)
         st.session_state.pop("video_frame_count", None)
 
-    # -----------------------------------------------------
-    # VIDEO INFORMATION
-    # -----------------------------------------------------
-
-    file_size_mb = uploaded_file.size / (1024 * 1024)
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.metric("Uploaded File", uploaded_file.name)
-
-    with col2:
-        st.metric("File Size", f"{file_size_mb:.2f} MB")
-
     st.divider()
 
-    # -----------------------------------------------------
-    # PROCESSING SETTINGS
-    # -----------------------------------------------------
-
-    st.markdown("### Detection Settings")
-
-    target_inference_fps = st.slider(
-        "AI Classification Frequency",
-        min_value=1,
-        max_value=15,
-        value=5,
-        step=1,
-        help=(
-            "Controls how many frames per second are sent "
-            "to the mask classification model. Face detection "
-            "still runs on every decoded frame."
-        ),
-    )
-
-    st.caption(
-        f"The model will perform approximately "
-        f"{target_inference_fps} classification updates per second "
-        "of source video, depending on the source frame rate."
-    )
-
-    st.divider()
-
-    # -----------------------------------------------------
-    # VIDEO PREVIEW
-    # -----------------------------------------------------
-
+    # Display the processed video in the original preview location
+    # whenever processing has completed.
     if "video_output" in st.session_state:
 
-        st.markdown("### Processed Video")
-
-        st.success(
-            "Your video has been processed successfully."
-        )
+        st.subheader("Processed Video")
 
         st.video(
             st.session_state["video_output"],
@@ -421,38 +334,36 @@ def show_video_detection():
         )
 
         st.download_button(
-            label="⬇️ Download Processed Video",
+            label="Download Processed Video",
             data=st.session_state["video_output"],
             file_name="mask_detection_output.mp4",
             mime="video/mp4",
-            use_container_width=True,
         )
 
     else:
 
-        st.markdown("### Original Video Preview")
+        st.subheader("Original Video Preview")
 
-        st.video(
-            uploaded_file.getvalue(),
-        )
+        st.video(uploaded_file.getvalue())
 
     st.divider()
 
-    # -----------------------------------------------------
-    # PROCESSING BUTTON
-    # -----------------------------------------------------
+    target_inference_fps = st.slider(
+        "AI classification frequency (FPS)",
+        min_value=1,
+        max_value=15,
+        value=5,
+        step=1,
+    )
 
     if st.button(
-        "🚀 Start Video Detection",
+        "Start Video Detection",
         type="primary",
-        use_container_width=True,
     ):
 
         try:
 
-            with st.spinner(
-                "Analyzing video and generating detection output..."
-            ):
+            with st.spinner("Processing video..."):
 
                 output_bytes, statistics, frame_count = process_video(
                     uploaded_file,
@@ -465,6 +376,8 @@ def show_video_detection():
 
             st.success("Video processing completed successfully!")
 
+            # Refresh the page so the processed video appears
+            # in the same preview location.
             st.rerun()
 
         except Exception as error:
@@ -472,53 +385,26 @@ def show_video_detection():
             st.error(f"Video processing failed: {error}")
             st.exception(error)
 
-    # -----------------------------------------------------
-    # DETECTION STATISTICS
-    # -----------------------------------------------------
-
     if "video_output" in st.session_state:
 
         st.divider()
 
-        st.markdown("### Detection Statistics")
+        st.subheader("Detection Statistics")
 
         statistics = st.session_state["video_statistics"]
         frame_count = st.session_state["video_frame_count"]
 
-        st.metric(
-            "Total Frames Processed",
-            f"{frame_count:,}",
-        )
+        st.metric("Frames Processed", frame_count)
 
         col1, col2, col3, col4 = st.columns(4)
 
-        col1.metric(
-            "With Mask",
-            f"{statistics['with_mask']:,}",
-        )
-
-        col2.metric(
-            "Improper Mask",
-            f"{statistics['improper_mask']:,}",
-        )
-
-        col3.metric(
-            "Without Mask",
-            f"{statistics['without_mask']:,}",
-        )
-
-        col4.metric(
-            "Uncertain",
-            f"{statistics['uncertain']:,}",
-        )
+        col1.metric("With Mask", statistics["with_mask"])
+        col2.metric("Improper Mask", statistics["improper_mask"])
+        col3.metric("Without Mask", statistics["without_mask"])
+        col4.metric("Uncertain", statistics["uncertain"])
 
         st.caption(
-            "These statistics count face detections across video frames, "
-            "not unique individuals. They reflect the classifications "
-            "used for the processed video."
+            "Statistics count face detections across video frames, "
+            "not unique individuals."
         )
 
-        st.info(
-            "The processed video is encoded in H.264 format "
-            "for browser compatibility."
-        )

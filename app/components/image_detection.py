@@ -8,6 +8,7 @@ from PIL import Image
 from src.face_detector import FaceDetector
 from src.predictor import MaskPredictor
 from src.visualization import DetectionVisualizer
+from src.compliance import ComplianceDetector
 
 
 # ---------------------------------------------------------
@@ -21,6 +22,15 @@ def load_detection_models():
     visualizer = DetectionVisualizer()
 
     return detector, predictor, visualizer
+
+
+# ---------------------------------------------------------
+# COMPLIANCE DETECTOR
+# ---------------------------------------------------------
+
+compliance_detector = ComplianceDetector(
+    confidence_threshold=0.60
+)
 
 
 # ---------------------------------------------------------
@@ -51,6 +61,25 @@ CLASS_CONFIG = {
 }
 
 
+COMPLIANCE_CONFIG = {
+    "SAFE": {
+        "label": "SAFE",
+        "color": "#22c55e",
+        "icon": "🟢",
+    },
+    "VIOLATION": {
+        "label": "VIOLATION",
+        "color": "#ef4444",
+        "icon": "🔴",
+    },
+    "UNCERTAIN": {
+        "label": "UNCERTAIN",
+        "color": "#f59e0b",
+        "icon": "🟠",
+    },
+}
+
+
 # ---------------------------------------------------------
 # HELPER FUNCTIONS
 # ---------------------------------------------------------
@@ -63,6 +92,15 @@ def get_class_config(class_name):
     )
 
 
+def get_compliance_config(status):
+
+    return COMPLIANCE_CONFIG.get(
+        status,
+        COMPLIANCE_CONFIG["UNCERTAIN"],
+    )
+
+
+
 def display_detection_card(index, result):
 
     class_name = result["class_name"]
@@ -70,47 +108,51 @@ def display_detection_card(index, result):
 
     config = get_class_config(class_name)
 
-    st.markdown(
-        f"""
-        <div style="
-            background:#151f31;
-            border:1px solid #28364b;
-            border-left:4px solid {config['color']};
-            border-radius:10px;
-            padding:15px;
-            margin-bottom:10px;
-        ">
-            <div style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center;
-            ">
-                <span style="color:#f8fafc;font-weight:700;">
-                    Face {index}
-                </span>
-                <span style="
-                    color:{config['color']};
-                    font-weight:700;
-                ">
-                    {config['icon']} {config['label']}
-                </span>
-            </div>
-            <div style="
-                color:#94a3b8;
-                font-size:13px;
-                margin-top:9px;
-            ">
-                Classification confidence: {confidence:.2f}%
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    compliance_result = result.get("compliance")
+
+    if compliance_result is None:
+        compliance_result = compliance_detector.evaluate(result)
+        result["compliance"] = compliance_result
+
+    compliance_status = compliance_result["status"]
+    compliance_config = get_compliance_config(compliance_status)
+
+    # Face number and predicted class.
+    col1, col2 = st.columns([1, 1])
+
+    with col1:
+        st.markdown(f"**Face {index}**")
+
+    with col2:
+        st.markdown(
+            f"<div style='text-align:right; color:{config['color']};'>"
+            f"**{config['icon']} {config['label']}**"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+    # Confidence and compliance on the same row.
+    col1, col2 = st.columns([2, 1])
+
+    with col1:
+        st.caption(
+            f"Classification Confidence: {confidence:.2f}%"
+        )
+
+    with col2:
+        st.markdown(
+            f"<div style='text-align:right; color:{compliance_config['color']}; "
+            f"font-weight:bold;'>"
+            f"{compliance_config['icon']} {compliance_config['label']}"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
     st.progress(
-        min(max(float(result["confidence"]), 0.0), 1.0),
-        text=f"Confidence: {confidence:.2f}%",
+        min(max(float(result["confidence"]), 0.0), 1.0)
     )
+
+    st.divider()
 
 
 # ---------------------------------------------------------
@@ -149,12 +191,22 @@ def show_image_detection():
                 color:#94a3b8;
             ">
                 <div style="font-size:42px;">🖼️</div>
-                <div style="font-size:16px;font-weight:700;color:#e2e8f0;">
+
+                <div style="
+                    font-size:16px;
+                    font-weight:700;
+                    color:#e2e8f0;
+                ">
                     Image Analysis
                 </div>
-                <div style="font-size:13px;margin-top:8px;">
+
+                <div style="
+                    font-size:13px;
+                    margin-top:8px;
+                ">
                     Upload an image containing one or more faces.
                 </div>
+
             </div>
             """,
             unsafe_allow_html=True,
@@ -178,7 +230,7 @@ def show_image_detection():
     st.image(
         image_array,
         caption=uploaded_file.name,
-        use_container_width=True,
+        width="stretch",
     )
 
     st.caption(
@@ -187,11 +239,14 @@ def show_image_detection():
 
     st.divider()
 
-    # Detection button.
+    # -----------------------------------------------------
+    # DETECTION BUTTON
+    # -----------------------------------------------------
+
     if st.button(
         "🔍 Analyze Image",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     ):
 
         try:
@@ -212,6 +267,7 @@ def show_image_detection():
                 faces = detector.detect_faces(frame)
 
                 output_frame = frame.copy()
+
                 results = []
 
                 for face in faces:
@@ -220,6 +276,13 @@ def show_image_detection():
                         frame,
                         face,
                     )
+
+                    # Evaluate compliance.
+                    compliance_result = (
+                        compliance_detector.evaluate(result)
+                    )
+
+                    result["compliance"] = compliance_result
 
                     visualizer.draw_face(
                         output_frame,
@@ -248,7 +311,10 @@ def show_image_detection():
             st.exception(error)
             return
 
-    # Display saved results.
+    # -----------------------------------------------------
+    # DISPLAY SAVED RESULTS
+    # -----------------------------------------------------
+
     detection_data = st.session_state.get(
         "image_detection_result"
     )
@@ -277,7 +343,7 @@ def show_image_detection():
 
         st.image(
             detection_data["original"],
-            use_container_width=True,
+            width="stretch",
         )
 
     with col2:
@@ -286,7 +352,7 @@ def show_image_detection():
 
         st.image(
             detection_data["annotated"],
-            use_container_width=True,
+            width="stretch",
         )
 
     st.divider()
@@ -330,6 +396,43 @@ def show_image_detection():
 
         return
 
+    # -----------------------------------------------------
+    # COMPLIANCE SUMMARY
+    # -----------------------------------------------------
+
+    compliance_results = [
+        result["compliance"]
+        for result in results
+    ]
+
+    compliance_summary = compliance_detector.get_summary(
+        compliance_results
+    )
+
+    st.markdown("### Compliance Summary")
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric(
+        "Safe",
+        compliance_summary["SAFE"],
+    )
+
+    col2.metric(
+        "Violations",
+        compliance_summary["VIOLATION"],
+    )
+
+    col3.metric(
+        "Uncertain",
+        compliance_summary["UNCERTAIN"],
+    )
+
+    col4.metric(
+        "Compliance Rate",
+        f"{compliance_summary['compliance_rate']:.2f}%",
+    )
+
     st.divider()
 
     # -----------------------------------------------------
@@ -342,7 +445,9 @@ def show_image_detection():
 
         display_detection_card(index, result)
 
-        with st.expander(f"View Face {index} Prediction Details"):
+        with st.expander(
+            f"View Face {index} Prediction Details"
+        ):
 
             st.write(
                 f"**Predicted class:** "
@@ -352,6 +457,16 @@ def show_image_detection():
             st.write(
                 f"**Confidence:** "
                 f"{result['confidence'] * 100:.2f}%"
+            )
+
+            st.write(
+                f"**Compliance Status:** "
+                f"{result['compliance']['status']}"
+            )
+
+            st.write(
+                f"**Compliance Message:** "
+                f"{result['compliance']['message']}"
             )
 
             st.markdown("**Class probabilities**")

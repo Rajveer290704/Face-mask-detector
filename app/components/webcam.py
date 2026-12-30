@@ -1,4 +1,5 @@
 
+import cv2
 import queue
 import threading
 
@@ -10,6 +11,7 @@ from streamlit_webrtc import VideoProcessorBase, webrtc_streamer
 from src.face_detector import FaceDetector
 from src.predictor import MaskPredictor
 from src.visualization import DetectionVisualizer
+from src.compliance import ComplianceDetector
 
 
 # ---------------------------------------------------------
@@ -18,6 +20,13 @@ from src.visualization import DetectionVisualizer
 
 CLASSIFICATION_INTERVAL = 2
 TRACK_IOU_THRESHOLD = 0.30
+
+
+COMPLIANCE_COLORS = {
+    "SAFE": (0, 200, 0),
+    "VIOLATION": (0, 0, 255),
+    "UNCERTAIN": (0, 200, 255),
+}
 
 
 # ---------------------------------------------------------
@@ -34,6 +43,13 @@ def uncertain_result():
             "improper_mask": 0.0,
             "without_mask": 0.0,
         },
+        "compliance": {
+            "status": "UNCERTAIN",
+            "class_name": "uncertain",
+            "confidence": 0.0,
+            "message": "Waiting for classification.",
+            "is_compliant": False,
+        },
     }
 
 
@@ -48,11 +64,13 @@ def put_latest(target_queue, item):
 
     try:
         target_queue.get_nowait()
+
     except queue.Empty:
         pass
 
     try:
         target_queue.put_nowait(item)
+
     except queue.Full:
         pass
 
@@ -68,6 +86,7 @@ class MaskDetectionProcessor(VideoProcessorBase):
         self.detector = FaceDetector()
         self.predictor = MaskPredictor()
         self.visualizer = DetectionVisualizer()
+        self.compliance_detector = ComplianceDetector()
 
         self.frame_queue = queue.Queue(maxsize=1)
         self.classification_queue = queue.Queue(maxsize=1)
@@ -201,6 +220,9 @@ class MaskDetectionProcessor(VideoProcessorBase):
 
                 continue
 
+            if frame is None:
+                continue
+
             try:
 
                 faces = self.detector.detect_faces(frame)
@@ -257,7 +279,7 @@ class MaskDetectionProcessor(VideoProcessorBase):
                 )
 
     # -----------------------------------------------------
-    # CLASSIFICATION WORKER
+    # CLASSIFICATION + COMPLIANCE WORKER
     # -----------------------------------------------------
 
     def _classification_worker(self):
@@ -274,16 +296,27 @@ class MaskDetectionProcessor(VideoProcessorBase):
 
                 continue
 
+            if frame is None:
+                continue
+
             try:
 
                 predictions = []
 
                 for face in faces:
 
+                    # Step 1: Mask classification.
                     result = self.predictor.predict_from_frame(
                         frame,
                         face,
                     )
+
+                    # Step 2: Compliance evaluation.
+                    compliance_result = (
+                        self.compliance_detector.evaluate(result)
+                    )
+
+                    result["compliance"] = compliance_result
 
                     predictions.append(
                         (face["track_id"], result)
@@ -313,6 +346,166 @@ class MaskDetectionProcessor(VideoProcessorBase):
                 )
 
     # -----------------------------------------------------
+    # COMPLIANCE STATISTICS
+    # -----------------------------------------------------
+
+    @staticmethod
+    def get_compliance_summary(detections):
+
+        summary = {
+            "SAFE": 0,
+            "VIOLATION": 0,
+            "UNCERTAIN": 0,
+            "total_faces": len(detections),
+        }
+
+        for detection in detections:
+
+            result = detection["result"]
+
+            compliance = result.get(
+                "compliance",
+                uncertain_result()["compliance"],
+            )
+
+            status = compliance.get(
+                "status",
+                "UNCERTAIN",
+            )
+
+            if status in summary:
+                summary[status] += 1
+
+        total = summary["total_faces"]
+
+        summary["compliance_rate"] = (
+            summary["SAFE"] / total * 100
+            if total > 0
+            else 0.0
+        )
+
+        return summary
+
+    # -----------------------------------------------------
+    # DRAW COMPLIANCE LABEL
+    # -----------------------------------------------------
+
+    @staticmethod
+    def draw_compliance_label(image, face, result):
+
+        compliance = result.get(
+            "compliance",
+            uncertain_result()["compliance"],
+        )
+
+        status = compliance.get(
+            "status",
+            "UNCERTAIN",
+        )
+
+        color = COMPLIANCE_COLORS.get(
+            status,
+            COMPLIANCE_COLORS["UNCERTAIN"],
+        )
+
+        x = int(face["x"])
+        y = int(face["y"])
+        height = int(face["height"])
+
+        label_y = min(
+            image.shape[0] - 10,
+            y + height + 22,
+        )
+
+        cv2.putText(
+            image,
+            f"COMPLIANCE: {status}",
+            (x, label_y),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.55,
+            color,
+            2,
+            cv2.LINE_AA,
+        )
+
+    # -----------------------------------------------------
+    # DRAW LIVE COMPLIANCE DASHBOARD
+    # -----------------------------------------------------
+
+    @staticmethod
+    def draw_compliance_dashboard(image, summary):
+
+        overlay = image.copy()
+
+        cv2.rectangle(
+            overlay,
+            (10, 105),
+            (330, 235),
+            (15, 25, 45),
+            -1,
+        )
+
+        cv2.addWeighted(
+            overlay,
+            0.75,
+            image,
+            0.25,
+            0,
+            image,
+        )
+
+        x = 22
+        y = 132
+
+        cv2.putText(
+            image,
+            "COMPLIANCE MONITOR",
+            (x, y),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.55,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+
+        entries = [
+            ("SAFE", summary["SAFE"]),
+            ("VIOLATION", summary["VIOLATION"]),
+            ("UNCERTAIN", summary["UNCERTAIN"]),
+        ]
+
+        y += 27
+
+        for label, count in entries:
+
+            color = COMPLIANCE_COLORS[label]
+
+            cv2.putText(
+                image,
+                f"{label}: {count}",
+                (x, y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.48,
+                color,
+                2,
+                cv2.LINE_AA,
+            )
+
+            y += 24
+
+        cv2.putText(
+            image,
+            f"COMPLIANCE RATE: "
+            f"{summary['compliance_rate']:.1f}%",
+            (x, y),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.48,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+
+    # -----------------------------------------------------
     # WEBRTC FRAME PROCESSING
     # -----------------------------------------------------
 
@@ -335,6 +528,7 @@ class MaskDetectionProcessor(VideoProcessorBase):
                 for item in self.latest_detections
             ]
 
+        # Draw original classification boxes.
         for detection in detections:
 
             self.visualizer.draw_face(
@@ -343,9 +537,25 @@ class MaskDetectionProcessor(VideoProcessorBase):
                 detection["result"],
             )
 
+            # Draw compliance status below each face.
+            self.draw_compliance_label(
+                image,
+                detection["face"],
+                detection["result"],
+            )
+
+        # Preserve existing dashboard.
         self.visualizer.draw_dashboard(
             image,
             detections,
+        )
+
+        # Draw compliance statistics.
+        summary = self.get_compliance_summary(detections)
+
+        self.draw_compliance_dashboard(
+            image,
+            summary,
         )
 
         return av.VideoFrame.from_ndarray(
@@ -361,7 +571,6 @@ class MaskDetectionProcessor(VideoProcessorBase):
 
         self.stop_event.set()
 
-        # Wake workers waiting on empty queues.
         put_latest(self.frame_queue, None)
         put_latest(self.classification_queue, None)
 
@@ -377,8 +586,8 @@ class MaskDetectionProcessor(VideoProcessorBase):
 def show_webcam():
 
     st.markdown(
-        "Monitor faces and mask classifications directly "
-        "through your device camera."
+        "Monitor faces, mask classifications, and live "
+        "compliance statuses directly through your device camera."
     )
 
     st.divider()
@@ -406,7 +615,7 @@ def show_webcam():
     with col3:
 
         st.metric(
-            "Tracking",
+            "Compliance Monitoring",
             "Enabled",
         )
 
@@ -425,7 +634,8 @@ def show_webcam():
         1. Allow camera permission when your browser requests it.
         2. Select the correct camera if multiple cameras are available.
         3. Click START to begin live detection.
-        4. Click STOP when you finish monitoring.
+        4. View the SAFE, VIOLATION, and UNCERTAIN labels on the feed.
+        5. Click STOP when you finish monitoring.
         """
     )
 
@@ -462,6 +672,25 @@ def show_webcam():
     st.divider()
 
     # -----------------------------------------------------
+    # COMPLIANCE LEGEND
+    # -----------------------------------------------------
+
+    st.markdown("### Compliance Status Legend")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.success("SAFE")
+    col2.error("VIOLATION")
+    col3.warning("UNCERTAIN")
+
+    st.caption(
+        "Compliance rate = SAFE faces / Total detected faces. "
+        "Uncertain predictions are not counted as compliant."
+    )
+
+    st.divider()
+
+    # -----------------------------------------------------
     # PIPELINE INFORMATION
     # -----------------------------------------------------
 
@@ -492,11 +721,11 @@ def show_webcam():
             """
             <div class="feature-card">
                 <div class="feature-title">
-                    Mask Classification Worker
+                    Classification and Compliance Worker
                 </div>
                 <div class="feature-description">
-                    Independently classifies detected faces using
-                    the trained MobileNetV2 model.
+                    Classifies detected faces using MobileNetV2
+                    and evaluates their compliance status.
                 </div>
             </div>
             """,
@@ -505,8 +734,8 @@ def show_webcam():
 
     st.caption(
         "The latest available frame and classification job are retained "
-        "to reduce processing delays. Classification results are reused "
-        "between updates."
+        "to reduce processing delays. Compliance results are reused "
+        "between classification updates."
     )
 
     st.warning(
