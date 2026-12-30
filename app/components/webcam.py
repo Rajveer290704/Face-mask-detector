@@ -513,6 +513,7 @@ class MaskDetectionProcessor(VideoProcessorBase):
 
         image = frame.to_ndarray(format="bgr24")
 
+        # Send the original frame for face detection.
         put_latest(
             self.frame_queue,
             image.copy(),
@@ -528,7 +529,7 @@ class MaskDetectionProcessor(VideoProcessorBase):
                 for item in self.latest_detections
             ]
 
-        # Draw original classification boxes.
+        # Draw classification boxes.
         for detection in detections:
 
             self.visualizer.draw_face(
@@ -537,26 +538,22 @@ class MaskDetectionProcessor(VideoProcessorBase):
                 detection["result"],
             )
 
-            # Draw compliance status below each face.
+            # Draw compliance status.
             self.draw_compliance_label(
                 image,
                 detection["face"],
                 detection["result"],
             )
 
-        # Preserve existing dashboard.
+        # Draw existing detection dashboard.
         self.visualizer.draw_dashboard(
             image,
             detections,
         )
 
-        # Draw compliance statistics.
-        summary = self.get_compliance_summary(detections)
-
-        # self.draw_compliance_dashboard(
-        #     image,
-        #     summary,
-        # )
+        # Flip the complete annotated frame horizontally.
+        # This produces a non-mirrored camera output.
+        image = cv2.flip(image, 1)
 
         return av.VideoFrame.from_ndarray(
             image,
@@ -640,12 +637,52 @@ def show_webcam():
     )
 
     # -----------------------------------------------------
+    # CAMERA SWITCH
+    # -----------------------------------------------------
+
+    if "camera_facing_mode" not in st.session_state:
+        st.session_state["camera_facing_mode"] = "user"
+
+    camera_mode = st.session_state["camera_facing_mode"]
+
+    if camera_mode == "user":
+        button_label = "🔄 Switch to Rear Camera"
+        camera_label = "Front Camera"
+        next_camera = "environment"
+    else:
+        button_label = "🔄 Switch to Front Camera"
+        camera_label = "Rear Camera"
+        next_camera = "user"
+
+    col1, col2 = st.columns([1, 2])
+
+    with col1:
+
+        if st.button(
+            button_label,
+            type="primary",
+            width="stretch",
+        ):
+
+            st.session_state["camera_facing_mode"] = next_camera
+
+            # Changing the WebRTC key creates a fresh stream.
+            st.rerun()
+
+    with col2:
+
+        st.info(f"Selected Camera: {camera_label}")
+
+
+    # -----------------------------------------------------
     # WEBRTC STREAM
     # -----------------------------------------------------
 
     webrtc_streamer(
-        key="optimized-mask-detection",
+        key=f"optimized-mask-detection-{camera_mode}",
+
         video_processor_factory=MaskDetectionProcessor,
+
         rtc_configuration={
             "iceServers": [
                 {
@@ -655,8 +692,12 @@ def show_webcam():
                 }
             ]
         },
+
         media_stream_constraints={
             "video": {
+                "facingMode": {
+                    "ideal": camera_mode
+                },
                 "width": {"ideal": 640},
                 "height": {"ideal": 480},
                 "frameRate": {
@@ -666,10 +707,9 @@ def show_webcam():
             },
             "audio": False,
         },
+
         async_processing=True,
     )
-
-    st.divider()
 
     # -----------------------------------------------------
     # COMPLIANCE LEGEND
