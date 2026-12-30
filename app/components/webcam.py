@@ -553,10 +553,10 @@ class MaskDetectionProcessor(VideoProcessorBase):
         # Draw compliance statistics.
         summary = self.get_compliance_summary(detections)
 
-        self.draw_compliance_dashboard(
-            image,
-            summary,
-        )
+        # self.draw_compliance_dashboard(
+        #     image,
+        #     summary,
+        # )
 
         return av.VideoFrame.from_ndarray(
             image,
