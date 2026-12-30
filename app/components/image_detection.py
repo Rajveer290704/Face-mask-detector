@@ -183,30 +183,19 @@ def show_image_detection():
         st.markdown(
             """
             <div style="
-                background:#151f31;
-                border:1px dashed #40516b;
-                border-radius:12px;
-                padding:35px;
-                text-align:center;
-                color:#94a3b8;
+                background-color: #151f31;
+                border: 1px dashed #40516b;
+                border-radius: 12px;
+                padding: 25px;
+                text-align: center;
             ">
-                <div style="font-size:42px;">🖼️</div>
-
-                <div style="
-                    font-size:16px;
-                    font-weight:700;
-                    color:#e2e8f0;
-                ">
+                <span style="font-size: 42px;">🖼️</span>
+                <h4 style="color: #e2e8f0; margin: 10px 0 5px 0;">
                     Image Analysis
-                </div>
-
-                <div style="
-                    font-size:13px;
-                    margin-top:8px;
-                ">
+                </h4>
+                <p style="color: #94a3b8; font-size: 13px; margin: 0;">
                     Upload an image containing one or more faces.
-                </div>
-
+                </p>
             </div>
             """,
             unsafe_allow_html=True,
