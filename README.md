@@ -294,10 +294,6 @@ Input Image / Webcam / Video
 
 ## 👨‍💻 Author
 
-**[Your Name]**
+**[Rajveer Rajpurohit]**
 
 AI/ML Project — Face Mask Detection System
-
-## 📄 License
-
-Add the project's chosen open-source license here before distributing the repository.
