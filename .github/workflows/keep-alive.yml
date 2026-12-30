@@ -1,0 +1,34 @@
+
+name: Streamlit App Keep Alive
+
+on:
+  schedule:
+    # Run every 10min
+    - cron: "*/10 * * * *"
+
+  workflow_dispatch:
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check Streamlit Application
+        run: |
+          APP_URL="https://face-mask-detection-ai.streamlit.app/"
+
+          echo "Checking application health..."
+
+          HTTP_STATUS=$(curl -L -s -o /dev/null \
+            -w "%{http_code}" \
+            --max-time 60 \
+            "$APP_URL")
+
+          echo "HTTP Status: $HTTP_STATUS"
+
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 400 ]; then
+            echo "Application responded successfully."
+          else
+            echo "Application health check failed."
+            exit 1
+          fi
