@@ -513,9 +513,7 @@ class MaskDetectionProcessor(VideoProcessorBase):
 
         image = frame.to_ndarray(format="bgr24")
 
-        # Mirror the camera frame horizontally.
-        # Detection and classification use this same mirrored frame,
-        # keeping bounding boxes and predictions correctly aligned.
+        # Mirror the webcam output horizontally.
         image = cv2.flip(image, 1)
 
         put_latest(
@@ -638,22 +636,20 @@ def show_webcam():
 
         1. Allow camera permission when your browser requests it.
         2. Click START to begin live detection.
-        3. Use the Switch Camera button below the camera to change
-           between front and rear camera modes.
-        4. View the SAFE, VIOLATION, and UNCERTAIN labels on the feed.
+        3. View the SAFE, VIOLATION, and UNCERTAIN labels on the feed.
+        4. Use the Switch Camera button to change camera mode.
         5. Click STOP when you finish monitoring.
         """
     )
 
     # -----------------------------------------------------
-    # CAMERA STATE
+    # CAMERA MODE
     # -----------------------------------------------------
 
     if "camera_facing_mode" not in st.session_state:
+        st.session_state["camera_facing_mode"] = "user"
 
-        st.session_state.camera_facing_mode = "user"
-
-    camera_facing_mode = st.session_state.camera_facing_mode
+    camera_facing_mode = st.session_state["camera_facing_mode"]
 
     # -----------------------------------------------------
     # WEBRTC STREAM
@@ -673,14 +669,14 @@ def show_webcam():
         },
         media_stream_constraints={
             "video": {
+                "facingMode": {
+                    "ideal": camera_facing_mode
+                },
                 "width": {"ideal": 640},
                 "height": {"ideal": 480},
                 "frameRate": {
                     "ideal": 30,
                     "max": 30,
-                },
-                "facingMode": {
-                    "ideal": camera_facing_mode
                 },
             },
             "audio": False,
@@ -692,34 +688,28 @@ def show_webcam():
     # SWITCH CAMERA BUTTON
     # -----------------------------------------------------
 
-    if camera_facing_mode == "user":
-
-        button_label = "🔄 Switch to Rear Camera"
-        current_camera = "Front Camera"
-
-    else:
-
-        button_label = "🔄 Switch to Front Camera"
-        current_camera = "Rear Camera"
-
-    st.caption(f"Current camera mode: {current_camera}")
+    st.markdown(
+        "<div style='height:10px;'></div>",
+        unsafe_allow_html=True,
+    )
 
     if st.button(
-        button_label,
+        "🔄 Switch Camera",
         key="switch_webcam_button",
         width="stretch",
-        type="primary",
     ):
 
-        if st.session_state.camera_facing_mode == "user":
-
-            st.session_state.camera_facing_mode = "environment"
-
+        if camera_facing_mode == "user":
+            st.session_state["camera_facing_mode"] = "environment"
         else:
-
-            st.session_state.camera_facing_mode = "user"
+            st.session_state["camera_facing_mode"] = "user"
 
         st.rerun()
+
+    st.caption(
+        "Switches between front-facing and rear-facing camera modes "
+        "when supported by your device."
+    )
 
     st.divider()
 
