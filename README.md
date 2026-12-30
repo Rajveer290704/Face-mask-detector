@@ -168,7 +168,7 @@ pip install -r requirements.txt
 
 ### 4. Prepare the dataset
 
-Download the Kaggle dataset and arrange the original images and XML annotations inside:
+Download the Kaggle dataset and arrange the original images and XML annotations inside and move them to dataset folder:
 
 ```text
 dataset/raw/images/
