@@ -29,56 +29,143 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    /* Main application */
+
+    /* ==============================================
+       GLOBAL APPLICATION
+    ============================================== */
+
     .stApp {
-        background-color: #0b1120;
+        background: #0b1120;
         color: #e5e7eb;
     }
 
     [data-testid="stHeader"] {
-        background: rgba(11, 17, 32, 0.95);
+        background: #0b1120;
     }
 
+    [data-testid="stAppViewContainer"] {
+        background: #0b1120;
+    }
+
+    [data-testid="stMain"] {
+        background: #0b1120;
+    }
+
+    .block-container {
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+        max-width: 1500px;
+    }
+
+    /* ==============================================
+       SIDEBAR
+    ============================================== */
+
     [data-testid="stSidebar"] {
-        background-color: #111827;
+        background: #111827;
         border-right: 1px solid #263244;
     }
 
     [data-testid="stSidebar"] > div:first-child {
+        background: #111827;
         padding-top: 1.5rem;
     }
 
+    [data-testid="stSidebar"] * {
+        color: #e5e7eb;
+    }
+
+    [data-testid="stSidebar"] hr {
+        border-color: #263244;
+    }
+
     /* Sidebar branding */
+
     .brand {
         font-size: 25px;
         font-weight: 800;
-        color: #60a5fa;
+        color: #60a5fa !important;
         letter-spacing: -0.7px;
         margin-bottom: 2px;
     }
 
     .brand-caption {
-        color: #94a3b8;
+        color: #94a3b8 !important;
         font-size: 12px;
         margin-bottom: 25px;
     }
 
-    /* Main heading */
+    /* ==============================================
+       SIDEBAR NAVIGATION
+    ============================================== */
+
+    [data-testid="stSidebar"] [data-testid="stRadio"] {
+        background: transparent;
+    }
+
+    [data-testid="stSidebar"] div[role="radiogroup"] {
+        gap: 8px;
+    }
+
+    [data-testid="stSidebar"] div[role="radiogroup"] label {
+        background: #151f31;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        padding: 11px 13px;
+        transition: all 0.2s ease;
+    }
+
+    [data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+        background: #1e293b;
+        border-color: #334155;
+    }
+
+    [data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+        background: #1e3a5f;
+        border: 1px solid #3b82f6;
+    }
+
+    [data-testid="stSidebar"] div[role="radiogroup"] label p {
+        color: #cbd5e1 !important;
+        font-size: 14px;
+        font-weight: 550;
+    }
+
+    [data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p {
+        color: #93c5fd !important;
+        font-weight: 700;
+    }
+
+    /* ==============================================
+       MAIN HEADINGS
+    ============================================== */
+
     .main-heading {
         font-size: 32px;
         font-weight: 800;
-        color: #f8fafc;
+        color: #f8fafc !important;
         letter-spacing: -1px;
         margin-bottom: 4px;
     }
 
     .main-subheading {
         font-size: 14px;
-        color: #94a3b8;
+        color: #94a3b8 !important;
         margin-bottom: 25px;
     }
 
-    /* Hero section */
+    .section-heading {
+        color: #f1f5f9 !important;
+        font-size: 20px;
+        font-weight: 750;
+        margin-top: 24px;
+        margin-bottom: 14px;
+    }
+
+    /* ==============================================
+       HERO SECTION
+    ============================================== */
+
     .hero {
         background: linear-gradient(120deg, #172554, #172033 70%);
         border: 1px solid #263d69;
@@ -88,7 +175,7 @@ st.markdown(
     }
 
     .hero-label {
-        color: #93c5fd;
+        color: #93c5fd !important;
         font-size: 12px;
         font-weight: 700;
         letter-spacing: 1.5px;
@@ -96,20 +183,23 @@ st.markdown(
     }
 
     .hero-title {
-        color: #ffffff;
+        color: #ffffff !important;
         font-size: 29px;
         font-weight: 800;
         margin: 10px 0;
     }
 
     .hero-description {
-        color: #cbd5e1;
+        color: #cbd5e1 !important;
         font-size: 14px;
         line-height: 1.7;
         max-width: 750px;
     }
 
-    /* Feature cards */
+    /* ==============================================
+       FEATURE CARDS
+    ============================================== */
+
     .feature-card {
         background: #151f31;
         border: 1px solid #28364b;
@@ -125,28 +215,22 @@ st.markdown(
     }
 
     .feature-title {
-        color: #f8fafc;
+        color: #f8fafc !important;
         font-size: 17px;
         font-weight: 700;
         margin-bottom: 7px;
     }
 
     .feature-description {
-        color: #9caec4;
+        color: #9caec4 !important;
         font-size: 13px;
         line-height: 1.6;
     }
 
-    /* Section headings */
-    .section-heading {
-        color: #f1f5f9;
-        font-size: 20px;
-        font-weight: 750;
-        margin-top: 24px;
-        margin-bottom: 14px;
-    }
+    /* ==============================================
+       METRICS
+    ============================================== */
 
-    /* Metrics */
     [data-testid="stMetric"] {
         background: #151f31;
         border: 1px solid #28364b;
@@ -155,21 +239,79 @@ st.markdown(
     }
 
     [data-testid="stMetricLabel"] {
-        color: #9caec4;
+        color: #9caec4 !important;
     }
 
     [data-testid="stMetricValue"] {
-        color: #f8fafc;
+        color: #f8fafc !important;
     }
 
-    /* Buttons */
-    .stButton > button {
+    [data-testid="stMetricDelta"] {
+        color: #93c5fd !important;
+    }
+
+    /* ==============================================
+       BUTTONS
+    ============================================== */
+
+    .stButton > button,
+    .stDownloadButton > button {
         border-radius: 9px;
         font-weight: 650;
         min-height: 42px;
+        transition: all 0.2s ease;
     }
 
-    /* File uploader */
+    .stButton > button[kind="primary"],
+    .stDownloadButton > button[kind="primary"] {
+        background: #2563eb;
+        color: #ffffff;
+        border: 1px solid #3b82f6;
+    }
+
+    .stButton > button[kind="primary"]:hover,
+    .stDownloadButton > button[kind="primary"]:hover {
+        background: #1d4ed8;
+        border-color: #60a5fa;
+    }
+
+    .stButton > button[kind="secondary"],
+    .stDownloadButton > button[kind="secondary"] {
+        background: #1e293b;
+        color: #e5e7eb;
+        border: 1px solid #334155;
+    }
+
+    .stButton > button[kind="secondary"]:hover,
+    .stDownloadButton > button[kind="secondary"]:hover {
+        background: #334155;
+        border-color: #60a5fa;
+    }
+
+    /* ==============================================
+       INPUTS AND SELECT BOXES
+    ============================================== */
+
+    [data-testid="stTextInput"] input,
+    [data-testid="stNumberInput"] input,
+    [data-testid="stDateInput"] input,
+    [data-testid="stTextArea"] textarea {
+        background: #151f31;
+        color: #f8fafc;
+        border: 1px solid #334155;
+        border-radius: 8px;
+    }
+
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+        background: #151f31;
+        border-color: #334155;
+        color: #f8fafc;
+    }
+
+    /* ==============================================
+       FILE UPLOADER
+    ============================================== */
+
     [data-testid="stFileUploader"] {
         background: #151f31;
         border: 1px dashed #40516b;
@@ -177,22 +319,86 @@ st.markdown(
         padding: 12px;
     }
 
-    /* Dividers */
+    [data-testid="stFileUploader"] section {
+        background: #151f31;
+        border-color: #40516b;
+    }
+
+    [data-testid="stFileUploader"] button {
+        background: #1e293b;
+        color: #e5e7eb;
+        border: 1px solid #475569;
+    }
+
+    /* ==============================================
+       ALERTS
+    ============================================== */
+
+    [data-testid="stAlert"] {
+        border-radius: 10px;
+    }
+
+    /* ==============================================
+       PROGRESS BAR
+    ============================================== */
+
+    [data-testid="stProgressBar"] > div {
+        background: #1e293b;
+        border-radius: 20px;
+    }
+
+    [data-testid="stProgressBar"] > div > div {
+        background: #3b82f6;
+    }
+
+    /* ==============================================
+       DATAFRAMES AND TABLES
+    ============================================== */
+
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"] {
+        border: 1px solid #28364b;
+        border-radius: 10px;
+    }
+
+    /* ==============================================
+       EXPANDERS
+    ============================================== */
+
+    [data-testid="stExpander"] {
+        background: #151f31;
+        border: 1px solid #28364b;
+        border-radius: 10px;
+    }
+
+    /* ==============================================
+       DIVIDERS AND CAPTIONS
+    ============================================== */
+
     hr {
         border-color: #263244;
     }
 
-    /* Footer */
+    .stCaption {
+        color: #94a3b8 !important;
+    }
+
+    /* ==============================================
+       FOOTER
+    ============================================== */
+
     .app-footer {
-        color: #64748b;
+        color: #64748b !important;
         font-size: 12px;
         text-align: center;
         padding: 25px 0 10px 0;
     }
+
     </style>
     """,
     unsafe_allow_html=True,
 )
+
 
 
 # ---------------------------------------------------------
