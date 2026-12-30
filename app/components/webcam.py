@@ -513,6 +513,9 @@ class MaskDetectionProcessor(VideoProcessorBase):
 
         image = frame.to_ndarray(format="bgr24")
 
+        # Mirror the webcam output horizontally.
+        image = cv2.flip(image, 1)
+
         put_latest(
             self.frame_queue,
             image.copy(),
